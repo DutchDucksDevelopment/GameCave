@@ -70,6 +70,10 @@ function onKey(e) {
     update();
 }
 
+document.getElementById("dc").addEventListener("click", () => {
+    window.open("https://discord.gg/Y7fUP7DDMe", "_blank")
+});
+
 ['input', 'click', 'keyup', 'focus', 'select'].forEach(ev => ta.addEventListener(ev, update));
 ta.addEventListener('keydown', onKey);
 window.addEventListener('resize', update);

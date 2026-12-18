@@ -6,6 +6,13 @@
     <title>GameCave.sh</title>
     <link rel="icon" type="image/png" href="imgs/logo.png">
     <link rel="stylesheet" href="style.css">
+    <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WH97GSVF"></script>
+    <script>
+      window.dataLayer = window.dataLayer || [];
+      function gtag(){dataLayer.push(arguments);}
+      gtag('js', new Date());
+    </script>
+
 </head>
 <body>
     <main class="terminal">
@@ -48,6 +55,10 @@
                     <div id="history" class="history">
                         <p class="empty">no commands executed</p>
                     </div>
+                    <div class="sb-title">// add your game</div>
+                    <div id="addgame" class="history">
+                        <p id="dc" style="text-decoration: underline; cursor: pointer;" class="empty">Join Discord server</p>
+                    </div>
                 </aside>
 
                 <section class="content">
@@ -55,7 +66,7 @@
                     <div id="grid" class="game-grid">
                         <!-- Sample games: replace data-url with your real game, and the
                              thumb content with <img src="imgs/xxx.png"> once you have thumbnails -->
-                        <article class="game" data-cat="action" data-url="games/NBW/loader.html">
+                        <article class="game" data-cat="action" data-url="./games/NBW/loader.html">
                             <div class="thumb">🥷</div>
                             <h3>Ninja Bedwars.rom</h3>
                             <p>action · Old game made by DDD</p>
