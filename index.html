@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>GameCave.sh</title>
+    <link rel="icon" type="image/png" href="imgs/logo.png">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="terminal">
+        <div class="terminal-bar">
+            <img class="logo" src="imgs/logo.png" alt="Dutch Ducks Development logo">
+            <span class="terminal-title">player@browser: ~/games</span>
+            <div class="window-buttons">
+                <span class="btn minimize">&#x2013;</span>
+                <span class="btn maximize">&#x25A1;</span>
+                <span class="btn close">&#x2715;</span>
+            </div>
+        </div>
+        <div class="terminal-body">
+            <h1>GameCave.sh</h1>
+            <p class="alias">Free games, straight from the browser terminal</p>
+
+            <p class="prompt"><span class="user">player@browser</span>:<span class="path">~/games</span>$ ls</p>
+
+            <div class="layout">
+                <aside class="sidebar">
+                    <div class="sb-title">// categories</div>
+                    <ul id="cats" class="cat-list">
+                        <li class="cat active" data-cat="all">$ all</li>
+                        <li class="cat" data-cat="action">$ action</li>
+                        <li class="cat" data-cat="puzzle">$ puzzle</li>
+                        <li class="cat" data-cat="racing">$ racing</li>
+                        <li class="cat" data-cat="arcade">$ arcade</li>
+                        <li class="cat" data-cat="cards">$ cards</li>
+                        <li class="cat" data-cat="retro">$ retro</li>
+                    </ul>
+
+                    <div class="sb-title">// status</div>
+                    <div class="sb-info">
+                        <p>games loaded: <span id="count">0</span></p>
+                        <p>showing: <span id="shown">0</span></p>
+                        <p>uptime: <span id="uptime">0s</span></p>
+                    </div>
+
+                    <div class="sb-title">// history</div>
+                    <div id="history" class="history">
+                        <p class="empty">no commands executed</p>
+                    </div>
+                </aside>
+
+                <section class="content">
+                    <p class="cmd">total <span id="shown-head">0</span></p>
+                    <div id="grid" class="game-grid">
+                        <!-- Sample games: replace data-url with your real game, and the
+                             thumb content with <img src="imgs/xxx.png"> once you have thumbnails -->
+                        <article class="game" data-cat="action" data-url="games/NBW/loader.html">
+                            <div class="thumb">🥷</div>
+                            <h3>Ninja Bedwars.rom</h3>
+                            <p>action · Old game made by DDD</p>
+                        </article>
+                    </div>
+                    <p id="no-results" class="output hidden">bash: no games found for that command</p>
+
+                    <p class="prompt"><span class="user">player@browser</span>:<span class="path">~/games</span>$ </p>
+                    <p class="cmd" id="search-line"><textarea id="console" rows="1" spellcheck="false" autocomplete="off" placeholder="type to search, enter to run, clear to reset"></textarea><span id="block-cursor" class="block-cursor"></span></p>
+                </section>
+            </div>
+        </div>
+    </main>
+    <script src="script.js"></script>
+</body>
+</html>
