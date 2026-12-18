@@ -11,14 +11,6 @@ let query = '';
 // ===== fullscreen (maximize button) =====
 const maximizeBtn = document.querySelector('.btn.maximize');
 
-maximizeBtn.addEventListener('click', () => {
-    if (!document.fullscreenElement) {
-        document.documentElement.requestFullscreen().catch(() => {});
-    } else {
-        document.exitFullscreen();
-    }
-});
-
 document.addEventListener('fullscreenchange', () => {
     document.body.classList.toggle('fullscreen', !!document.fullscreenElement);
     // re-measure the cursor after the layout changed
