@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>loading...</title>
+    <link rel="icon" type="image/png" href="imgs/logo.png">
     <style>
         * { margin: 0; padding: 0; box-sizing: border-box; }
 
@@ -75,16 +76,19 @@
         <div class="track"><div class="fill" id="fill"></div></div>
         <div id="stats"><span id="got">0</span> MB <span id="total"></span></div>
     </div>
-    <iframe id="game" title="game" allow="fullscreen; gamepad; autoplay"></iframe>
+    <iframe id="game" title="game" allow="fullscreen; gamepad"></iframe>
 
     <script>
         // ============================================================
-        //  HARDCODED CONFIG — change only these three lines per folder
+        //  HARDCODED URL — change only these two lines per game folder
         // ============================================================
-        const RELEASE_REPO = "DutchDucksDevelopment/GameCave";
-        const RELEASE_TAG  = "NBW";
-        const ASSET_NAME   = "Ninja-BedWars.html";
+        const GAME_URL = "https://game-proxy.dutchducksdevelopment.workers.dev/game/ninja-bedwars";
+        const GAME_VERSION = 1;   // bump this number when you push a new game
+                                  // build, so players re-download
         // ============================================================
+
+        const CACHE_NAME = "gamecache-v1";
+        const CACHE_KEY = GAME_URL + "#v" + GAME_VERSION;
 
         const status = document.getElementById("status");
         const fill = document.getElementById("fill");
@@ -99,66 +103,74 @@
             loader.textContent = msg;
         }
 
-        // Resolve a release asset to a fetchable URL.
-        //
-        // IMPORTANT: we go through api.github.com, NOT github.com.
-        // github.com's download URL redirects without CORS headers, so
-        // fetch() is blocked. api.github.com sends Access-Control-Allow-
-        // Origin: * on every response (redirects included), and the asset
-        // redirect target (objects.githubusercontent.com) does too — so
-        // every hop passes CORS. With Accept: application/octet-stream the
-        // API returns the file itself instead of JSON.
-        async function resolveAssetUrl() {
-            status.textContent = "looking up release...";
-            const res = await fetch(
-                `https://api.github.com/repos/${RELEASE_REPO}/releases/tags/${RELEASE_TAG}`
-            );
-            if (!res.ok) {
-                throw new Error(`release lookup failed: HTTP ${res.status}` +
-                    (res.status === 404 ? " (repo or tag not found)" : ""));
+        // ---- get the game as a Blob: cache first, network second ----
+        async function getGameBlob() {
+            if ("caches" in window) {
+                const cache = await caches.open(CACHE_NAME);
+
+                // 1. cached? start instantly
+                const hit = await cache.match(CACHE_KEY);
+                if (hit) {
+                    status.textContent = "starting from cache...";
+                    fill.style.width = "100%";
+                    return await hit.blob();
+                }
+
+                // 2. download with progress, then store for next time
+                status.textContent = "downloading...";
+                const res = await fetch(GAME_URL);
+                if (!res.ok) {
+                    throw new Error("HTTP " + res.status + " while fetching:\n" + GAME_URL);
+                }
+
+                const size = Number(res.headers.get("content-length")) || 0;
+                if (size) total.textContent = "/ " + (size / 1048576).toFixed(1) + " MB";
+
+                const reader = res.body.getReader();
+                const chunks = [];
+                let received = 0;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    chunks.push(value);
+                    received += value.length;
+                    got.textContent = (received / 1048576).toFixed(1);
+                    if (size) fill.style.width = (received / size * 100).toFixed(1) + "%";
+                }
+                fill.style.width = "100%";
+
+                const blob = new Blob(chunks, { type: "text/html" });
+
+                // store for future visits (fire-and-forget; a storage
+                // failure must never block playing)
+                try {
+                    await cache.put(CACHE_KEY, new Response(blob.slice(0), {
+                        headers: {
+                            "Content-Length": String(blob.size),
+                            "Content-Type": "text/html"
+                        }
+                    }));
+                } catch (e) {
+                    console.warn("cache put failed (playing anyway):", e);
+                }
+
+                return blob;
             }
-            const release = await res.json();
-            const asset = release.assets.find(a => a.name === ASSET_NAME);
-            if (!asset) {
-                throw new Error(`asset "${ASSET_NAME}" not found in release "${RELEASE_TAG}".\n` +
-                    "Available: " + release.assets.map(a => a.name).join(", "));
-            }
-            return asset.url; // api.github.com asset URL — CORS-safe
-        }
 
-        async function download(url) {
-            const res = await fetch(url, {
-                headers: { "Accept": "application/octet-stream" }
-            });
-            if (!res.ok) {
-                throw new Error(`HTTP ${res.status} while downloading`);
-            }
-
-            const size = Number(res.headers.get("content-length")) || 0;
-            if (size) total.textContent = "/ " + (size / 1048576).toFixed(1) + " MB";
-
-            const reader = res.body.getReader();
-            const chunks = [];
-            let received = 0;
-
+            // no Cache API (e.g. plain http:// instead of https/localhost):
+            // fall back to plain download
             status.textContent = "downloading...";
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                chunks.push(value);
-                received += value.length;
-                got.textContent = (received / 1048576).toFixed(1);
-                if (size) fill.style.width = (received / size * 100).toFixed(1) + "%";
-            }
-
+            const res = await fetch(GAME_URL);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const blob = await res.blob();
             fill.style.width = "100%";
-            return new Blob(chunks, { type: "text/html" });
+            return blob;
         }
 
         async function load() {
             try {
-                const assetUrl = await resolveAssetUrl();
-                const blob = await download(assetUrl);
+                const blob = await getGameBlob();
 
                 status.textContent = "starting...";
                 game.src = URL.createObjectURL(blob);
@@ -170,7 +182,8 @@
                 }, { once: true });
             } catch (err) {
                 fail("load failed: " + err.message +
-                     "\n\nIf this is a network error, check RELEASE_REPO / RELEASE_TAG / ASSET_NAME at the top of loader.html.");
+                     "\n\nIf this is a network error, the worker URL is wrong or the " +
+                     "worker is down. Test GAME_URL directly in a browser tab first.");
             }
         }
 

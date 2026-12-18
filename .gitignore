@@ -1,0 +1,8 @@
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+cloudflare/fetcher/worker.js
+cloudflare/fetcher/wrangler.jsonc
