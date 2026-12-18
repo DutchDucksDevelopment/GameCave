@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>loading...</title>
+    <link rel="icon" type="image/png" href="imgs/logo.png">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --accent: #4ade80;
+            --bg: #0a0e14;
+            --text: #d6deeb;
+            --muted: #6b7a90;
+            --orange: #e95420;
+            --font: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace;
+        }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* ===== loading overlay ===== */
+        #loader {
+            position: fixed;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        #loader.error-msg { color: var(--orange); white-space: pre-wrap; max-width: 80ch; text-align: left; }
+
+        #status { color: var(--muted); font-size: 0.85rem; }
+
+        .track {
+            width: min(400px, 70vw);
+            height: 10px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 3px;
+            overflow: hidden;
+        }
+
+        .fill {
+            width: 0%;
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.15s;
+        }
+
+        #stats { color: var(--muted); font-size: 0.8rem; }
+        #stats span { color: var(--text); }
+
+        /* ===== the game ===== */
+        #game {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            border: none;
+            display: none;
+            background: #000;
+        }
+    </style>
+</head>
+<body>
+    <div id="loader">
+        <div id="status">connecting...</div>
+        <div class="track"><div class="fill" id="fill"></div></div>
+        <div id="stats"><span id="got">0</span> MB <span id="total"></span></div>
+    </div>
+    <iframe id="game" title="game" allow="fullscreen; gamepad"></iframe>
+
+    <script>
+        // ============================================================
+        //  HARDCODED URL — change only these two lines per game folder
+        // ============================================================
+        const GAME_URL = "https://game-proxy.dutchducksdevelopment.workers.dev/game/ninja-bedwars-online";
+        const GAME_VERSION = 1;   // bump this number when you push a new game
+                                  // build, so players re-download
+        // ============================================================
+
+        const CACHE_NAME = "gamecache-v1";
+        const CACHE_KEY = GAME_URL + "#v" + GAME_VERSION;
+
+        const status = document.getElementById("status");
+        const fill = document.getElementById("fill");
+        const got = document.getElementById("got");
+        const total = document.getElementById("total");
+        const loader = document.getElementById("loader");
+        const game = document.getElementById("game");
+
+        function fail(msg) {
+            status.textContent = "aborted";
+            loader.classList.add("error-msg");
+            loader.textContent = msg;
+        }
+
+        // ---- get the game as a Blob: cache first, network second ----
+        async function getGameBlob() {
+            if ("caches" in window) {
+                const cache = await caches.open(CACHE_NAME);
+
+                // 1. cached? start instantly
+                const hit = await cache.match(CACHE_KEY);
+                if (hit) {
+                    status.textContent = "starting from cache...";
+                    fill.style.width = "100%";
+                    return await hit.blob();
+                }
+
+                // 2. download with progress, then store for next time
+                status.textContent = "downloading...";
+                const res = await fetch(GAME_URL);
+                if (!res.ok) {
+                    throw new Error("HTTP " + res.status + " while fetching:\n" + GAME_URL);
+                }
+
+                const size = Number(res.headers.get("content-length")) || 0;
+                if (size) total.textContent = "/ " + (size / 1048576).toFixed(1) + " MB";
+
+                const reader = res.body.getReader();
+                const chunks = [];
+                let received = 0;
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    chunks.push(value);
+                    received += value.length;
+                    got.textContent = (received / 1048576).toFixed(1);
+                    if (size) fill.style.width = (received / size * 100).toFixed(1) + "%";
+                }
+                fill.style.width = "100%";
+
+                const blob = new Blob(chunks, { type: "text/html" });
+
+                // store for future visits (fire-and-forget; a storage
+                // failure must never block playing)
+                try {
+                    await cache.put(CACHE_KEY, new Response(blob.slice(0), {
+                        headers: {
+                            "Content-Length": String(blob.size),
+                            "Content-Type": "text/html"
+                        }
+                    }));
+                } catch (e) {
+                    console.warn("cache put failed (playing anyway):", e);
+                }
+
+                return blob;
+            }
+
+            // no Cache API (e.g. plain http:// instead of https/localhost):
+            // fall back to plain download
+            status.textContent = "downloading...";
+            const res = await fetch(GAME_URL);
+            if (!res.ok) throw new Error("HTTP " + res.status);
+            const blob = await res.blob();
+            fill.style.width = "100%";
+            return blob;
+        }
+
+        async function load() {
+            try {
+                const blob = await getGameBlob();
+
+                status.textContent = "starting...";
+                game.src = URL.createObjectURL(blob);
+
+                game.addEventListener("load", () => {
+                    loader.remove();
+                    game.style.display = "block";
+                    URL.revokeObjectURL(game.src);
+                }, { once: true });
+            } catch (err) {
+                fail("load failed: " + err.message +
+                     "\n\nIf this is a network error, the worker URL is wrong or the " +
+                     "worker is down. Test GAME_URL directly in a browser tab first.");
+            }
+        }
+
+        load();
+    </script>
+</body>
+</html>
